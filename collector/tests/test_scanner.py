@@ -227,6 +227,109 @@ class TestNetworkScanner(unittest.TestCase):
             "AA:BB:CC:DD:EE:FF",
         )
 
+    def test_scan_resolves_missing_hostname(self):
+        hostname_resolver = MagicMock()
+        hostname_resolver.resolve.return_value = "DESKTOP-PC"
+
+        scanner = NetworkScanner(
+            "192.168.1.0/24",
+            hostname_resolver=hostname_resolver,
+        )
+
+        scanner.ping_scanner.scan = MagicMock(
+            return_value=[
+                Device(ip_address="192.168.1.100"),
+            ]
+        )
+
+        scanner.arp_scanner.scan = MagicMock(return_value=[])
+
+        devices = scanner.scan()
+
+        self.assertEqual(devices[0].hostname, "DESKTOP-PC")
+        hostname_resolver.resolve.assert_called_once_with(
+            "192.168.1.100"
+        )
+
+    def test_scan_preserves_existing_hostname(self):
+        hostname_resolver = MagicMock()
+
+        scanner = NetworkScanner(
+            "192.168.1.0/24",
+            hostname_resolver=hostname_resolver,
+        )
+
+        scanner.ping_scanner.scan = MagicMock(
+            return_value=[
+                Device(
+                    ip_address="192.168.1.1",
+                    hostname="router",
+                ),
+            ]
+        )
+
+        scanner.arp_scanner.scan = MagicMock(return_value=[])
+
+        devices = scanner.scan()
+
+        self.assertEqual(devices[0].hostname, "router")
+        hostname_resolver.resolve.assert_not_called()
+
+    def test_scan_keeps_hostname_none_if_resolution_fails(self):
+        hostname_resolver = MagicMock()
+        hostname_resolver.resolve.return_value = None
+
+        scanner = NetworkScanner(
+            "192.168.1.0/24",
+            hostname_resolver=hostname_resolver,
+        )
+
+        scanner.ping_scanner.scan = MagicMock(
+            return_value=[
+                Device(ip_address="192.168.1.100"),
+            ]
+        )
+
+        scanner.arp_scanner.scan = MagicMock(return_value=[])
+
+        devices = scanner.scan()
+
+        self.assertIsNone(devices[0].hostname)
+        hostname_resolver.resolve.assert_called_once_with(
+            "192.168.1.100"
+        )
+
+    def test_scan_resolves_only_devices_without_hostname(self):
+        hostname_resolver = MagicMock()
+        hostname_resolver.resolve.return_value = "UNKNOWN-PC"
+
+        scanner = NetworkScanner(
+            "192.168.1.0/24",
+            hostname_resolver=hostname_resolver,
+        )
+
+        scanner.ping_scanner.scan = MagicMock(
+            return_value=[
+                Device(
+                    ip_address="192.168.1.1",
+                    hostname="router",
+                ),
+                Device(ip_address="192.168.1.100"),
+            ]
+        )
+
+        scanner.arp_scanner.scan = MagicMock(return_value=[])
+
+        devices = scanner.scan()
+
+        self.assertEqual(devices[0].hostname, "router")
+        self.assertEqual(devices[1].hostname, "UNKNOWN-PC")
+
+        hostname_resolver.resolve.assert_called_once_with(
+            "192.168.1.100"
+        )
+
+
 
 if __name__ == "__main__":
     unittest.main()
