@@ -77,7 +77,15 @@ class ARPScanner:
             if not ip or not mac:
                 continue
 
-            if ip_address(ip) not in self.network:
+            device_ip = ip_address(ip)
+
+            if device_ip not in self.network:
+                continue
+
+            if device_ip == self.network.broadcast_address:
+                continue
+
+            if mac == "FF:FF:FF:FF:FF:FF":
                 continue
 
             try:

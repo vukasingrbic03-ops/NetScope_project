@@ -54,7 +54,7 @@ class TestARPScanner(unittest.TestCase):
 
         self.assertFalse(self.scanner._is_wsl())
 
-    
+
     @patch("collector.app.discovery.arp.subprocess.run")
     @patch("collector.app.discovery.arp.Path.exists", return_value=True)
     def test_windows_arp_table(self, mock_exists, mock_run):
@@ -124,7 +124,7 @@ class TestARPScanner(unittest.TestCase):
 
         self.assertEqual(devices, [])
 
-    
+
     @patch("collector.app.discovery.arp.subprocess.run")
     @patch("collector.app.discovery.arp.Path.exists", return_value=True)
     def test_windows_arp_timeout(self, mock_exists, mock_run):
@@ -154,6 +154,29 @@ class TestARPScanner(unittest.TestCase):
         ):
             self.scanner._scan_windows_arp_table()
 
+
+    @patch("collector.app.discovery.arp.subprocess.run")
+    @patch("collector.app.discovery.arp.Path.exists", return_value=True)
+    def test_broadcast_address_is_skipped(self, mock_exists, mock_run):
+        mock_run.return_value = MagicMock(
+            stdout=json.dumps([
+                {
+                    "IPAddress": "192.168.1.10",
+                    "LinkLayerAddress": "AA-BB-CC-DD-EE-10",
+                    "State": "Reachable"
+                },
+                {
+                    "IPAddress": "192.168.1.255",
+                    "LinkLayerAddress": "FF-FF-FF-FF-FF-FF",
+                    "State": "Reachable"
+                }
+            ])
+        )
+
+        devices = self.scanner._scan_windows_arp_table()
+
+        self.assertEqual(len(devices), 1)
+        self.assertEqual(devices[0].ip_address, "192.168.1.10")
 
 
 
